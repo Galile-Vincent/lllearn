@@ -34,7 +34,7 @@ struct ContentView: View {
         .toolbarBackground(.visible, for: .tabBar)
       }
       .toolbarVisibility(.hidden, for: .navigationBar)
-      .sheet(item: $store.selectedProblem) { problem in
+      .fullScreenCover(item: $store.selectedProblem) { problem in
         ProblemDetailView(store: store, problem: problem)
       }
       .fullScreenCover(item: $store.pendingReview) { review in
@@ -57,6 +57,7 @@ struct LibraryView: View {
   @State private var isEditingFolders = false
   @State private var editingRequest: FolderEditorRequest?
   @State private var editFeedback = 0
+  @State private var foldersAppeared = false
 
   var body: some View {
     let importTitle = store.isImporting ? "Extracting" : "Add Problem"
@@ -98,6 +99,7 @@ struct LibraryView: View {
             AddFolderCard()
           }
           .buttonStyle(.plain)
+          .folderEntrance(index: 0, appeared: foldersAppeared)
 
           ForEach(Array(store.visibleFolders.enumerated()), id: \.element.id) { index, folder in
             Button {
@@ -118,6 +120,7 @@ struct LibraryView: View {
               )
             }
             .buttonStyle(.plain)
+            .folderEntrance(index: index + 1, appeared: foldersAppeared)
             .simultaneousGesture(
               LongPressGesture(minimumDuration: 0.35).onEnded { _ in
                 guard folder.id != StudyFolder.all.id else { return }
@@ -130,6 +133,7 @@ struct LibraryView: View {
           }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: editFeedback)
+        .onAppear { foldersAppeared = true }
 
           ProblemListSection(store: store)
         }
@@ -193,21 +197,18 @@ struct AddFolderCard: View {
   var body: some View {
     VStack(spacing: 14) {
       ZStack {
-        UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 12)
-          .fill(.white.opacity(0.055))
+        FolderShape()
+          .fill(.white.opacity(0.05))
           .overlay {
-            UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 12)
-              .stroke(.cyan.opacity(0.36), style: StrokeStyle(lineWidth: 2, dash: [8]))
+            FolderShape()
+              .stroke(.cyan.opacity(0.42), style: StrokeStyle(lineWidth: 2, dash: [8]))
           }
 
         Image(systemName: "plus")
           .font(.system(size: 34, weight: .bold))
           .foregroundStyle(.white.opacity(0.9))
-          .frame(width: 62, height: 62)
-          .background(.cyan.opacity(0.18), in: Circle())
       }
-      .frame(height: 112)
-      .shadow(color: .cyan.opacity(0.12), radius: 18, y: 8)
+      .frame(height: 118)
 
       Text("Add Folder")
         .font(.headline.weight(.black))
@@ -226,29 +227,8 @@ struct FolderCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      ZStack(alignment: .bottomTrailing) {
-        UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 10)
-          .fill(folder.tint.color.gradient)
-          .overlay(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: 26)
-              .fill(.white.opacity(0.13))
-              .frame(height: 52)
-              .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.22)))
-          }
-          .overlay {
-            UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 10)
-              .stroke(isSelected ? .white.opacity(0.34) : .white.opacity(0.13), lineWidth: isSelected ? 2 : 1)
-          }
-
-        Image(systemName: folder.symbol)
-          .font(.system(size: 28, weight: .heavy))
-          .foregroundStyle(.white)
-          .frame(width: 58, height: 58)
-          .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 20))
-          .padding(12)
-      }
-      .frame(height: 112)
-      .shadow(color: folder.tint.color.opacity(isSelected ? 0.42 : 0.22), radius: isSelected ? 24 : 14, y: 10)
+      FolderGlyph(tint: folder.tint.color, symbol: folder.symbol, isSelected: isSelected)
+        .frame(height: 118)
 
       HStack(spacing: 8) {
         Text(folder.name)
@@ -370,7 +350,103 @@ struct StudyBackground: View {
   }
 }
 
+/// A classic folder silhouette: full-height left tab that steps down into the body.
+struct FolderShape: Shape {
+  var tabWidthRatio: CGFloat = 0.52
+  var tabHeightRatio: CGFloat = 0.22
+  var cornerRadius: CGFloat = 22
+
+  func path(in rect: CGRect) -> Path {
+    let w = rect.width
+    let h = rect.height
+    let r = min(cornerRadius, h / 3)
+    let tabH = h * tabHeightRatio
+    let tabW = w * tabWidthRatio
+    let slope = r * 1.4
+
+    var p = Path()
+    p.move(to: CGPoint(x: 0, y: r))
+    p.addQuadCurve(to: CGPoint(x: r, y: 0), control: CGPoint(x: 0, y: 0))
+    p.addLine(to: CGPoint(x: tabW - slope, y: 0))
+    p.addQuadCurve(to: CGPoint(x: tabW + slope * 0.5, y: tabH), control: CGPoint(x: tabW, y: 0))
+    p.addLine(to: CGPoint(x: w - r, y: tabH))
+    p.addQuadCurve(to: CGPoint(x: w, y: tabH + r), control: CGPoint(x: w, y: tabH))
+    p.addLine(to: CGPoint(x: w, y: h - r))
+    p.addQuadCurve(to: CGPoint(x: w - r, y: h), control: CGPoint(x: w, y: h))
+    p.addLine(to: CGPoint(x: r, y: h))
+    p.addQuadCurve(to: CGPoint(x: 0, y: h - r), control: CGPoint(x: 0, y: h))
+    p.closeSubpath()
+    return p
+  }
+}
+
+/// The visual folder: a liquid-glass folder shape with a front flap and a symbol badge.
+struct FolderGlyph: View {
+  var tint: Color
+  var symbol: String
+  var isSelected: Bool = false
+  var symbolSize: CGFloat = 28
+  var badgeSize: CGFloat = 58
+  var badgeCorner: CGFloat = 20
+  var badgePadding: CGFloat = 12
+  var flapHeight: CGFloat = 50
+
+  var body: some View {
+    ZStack(alignment: .bottomTrailing) {
+      FolderShape()
+        .fill(tint.opacity(0.55).gradient)
+        .overlay(alignment: .bottom) {
+          RoundedRectangle(cornerRadius: badgeCorner + 4, style: .continuous)
+            .fill(.white.opacity(0.14))
+            .overlay(RoundedRectangle(cornerRadius: badgeCorner + 4, style: .continuous).stroke(.white.opacity(0.22)))
+            .frame(height: flapHeight)
+            .padding(.horizontal, 7)
+            .padding(.bottom, 7)
+        }
+        .overlay {
+          FolderShape().stroke(.white.opacity(isSelected ? 0.42 : 0.16), lineWidth: isSelected ? 2 : 1)
+        }
+        .glassFolder(tint: tint)
+        .shadow(color: tint.opacity(isSelected ? 0.42 : 0.22), radius: isSelected ? 24 : 14, y: 10)
+
+      Image(systemName: symbol)
+        .font(.system(size: symbolSize, weight: .heavy))
+        .foregroundStyle(.white)
+        .frame(width: badgeSize, height: badgeSize)
+        .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: badgeCorner, style: .continuous))
+        .padding(badgePadding)
+    }
+  }
+}
+
+/// Staggered entrance for folder cards.
+struct FolderEntrance: ViewModifier {
+  var index: Int
+  var appeared: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .opacity(appeared ? 1 : 0)
+      .scaleEffect(appeared ? 1 : 0.84, anchor: .bottom)
+      .offset(y: appeared ? 0 : 28)
+      .animation(.spring(duration: 0.55, bounce: 0.34).delay(Double(index) * 0.07), value: appeared)
+  }
+}
+
 extension View {
+  func folderEntrance(index: Int, appeared: Bool) -> some View {
+    modifier(FolderEntrance(index: index, appeared: appeared))
+  }
+
+  @ViewBuilder
+  func glassFolder(tint: Color) -> some View {
+    if #available(iOS 26.0, *) {
+      self.glassEffect(.regular.tint(tint.opacity(0.3)).interactive(), in: FolderShape())
+    } else {
+      self
+    }
+  }
+
   @ViewBuilder
   func premiumGlass(cornerRadius: CGFloat, tint: Color = .white, interactive: Bool = false) -> some View {
     if #available(iOS 26.0, *) {

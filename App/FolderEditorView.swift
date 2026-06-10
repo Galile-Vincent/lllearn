@@ -84,26 +84,19 @@ struct FolderEditorView: View {
   }
 
   private var folderPreview: some View {
-    ZStack(alignment: .bottomTrailing) {
-      UnevenRoundedRectangle(topLeadingRadius: 42, bottomLeadingRadius: 34, bottomTrailingRadius: 34, topTrailingRadius: 16)
-        .fill(selectedTint.color.gradient.opacity(0.78))
-        .overlay(alignment: .bottom) {
-          RoundedRectangle(cornerRadius: 32)
-            .fill(.white.opacity(0.12))
-            .frame(height: 72)
-            .overlay(RoundedRectangle(cornerRadius: 32).stroke(.white.opacity(0.18)))
-        }
-        .frame(width: 244, height: 176)
-        .shadow(color: selectedTint.color.opacity(0.32), radius: 28, y: 14)
-
-      Image(systemName: selectedSymbol)
-        .font(.system(size: 42, weight: .black))
-        .foregroundStyle(.white)
-        .frame(width: 82, height: 82)
-        .background(.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 26))
-        .padding(18)
-    }
+    FolderGlyph(
+      tint: selectedTint.color,
+      symbol: selectedSymbol,
+      symbolSize: 42,
+      badgeSize: 82,
+      badgeCorner: 26,
+      badgePadding: 18,
+      flapHeight: 72
+    )
+    .frame(width: 244, height: 176)
     .frame(maxWidth: .infinity)
+    .animation(.snappy, value: selectedTint)
+    .animation(.snappy, value: selectedSymbol)
     .accessibilityLabel("Folder preview")
   }
 
