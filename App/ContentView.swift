@@ -30,6 +30,8 @@ struct ContentView: View {
           }
         }
         .tint(.cyan)
+        .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
       }
       .toolbarVisibility(.hidden, for: .navigationBar)
       .sheet(item: $store.selectedProblem) { problem in
@@ -45,6 +47,7 @@ struct ContentView: View {
         }
       }
     }
+    .preferredColorScheme(.dark)
   }
 }
 
@@ -59,8 +62,11 @@ struct LibraryView: View {
     let importTitle = store.isImporting ? "Extracting" : "Add Problem"
     let importSymbol = store.isImporting ? "sparkles" : "plus"
 
-    ScrollView {
-      VStack(alignment: .leading, spacing: 28) {
+    ZStack {
+      StudyBackground()
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 28) {
         HeaderView(title: "VStudy", subtitle: "LaTeX-first problem library")
 
         if isEditingFolders {
@@ -125,10 +131,12 @@ struct LibraryView: View {
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: editFeedback)
 
-        ProblemListSection(store: store)
+          ProblemListSection(store: store)
+        }
+        .padding(24)
+        .padding(.bottom, 96)
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .padding(24)
-      .frame(maxWidth: .infinity, alignment: .leading)
     }
     .safeAreaInset(edge: .bottom) {
       PhotosPicker(selection: $selectedPhoto, matching: .images) {
@@ -173,7 +181,9 @@ struct HeaderView: View {
         .font(.system(size: 24, weight: .bold))
         .foregroundStyle(.white)
         .frame(width: 58, height: 58)
-        .premiumGlass(cornerRadius: 29, tint: .cyan, interactive: true)
+        .background(.white.opacity(0.08), in: Circle())
+        .overlay(Circle().stroke(.white.opacity(0.16)))
+        .shadow(color: .cyan.opacity(0.18), radius: 18, y: 8)
         .accessibilityLabel("Profile")
     }
   }
@@ -182,16 +192,22 @@ struct HeaderView: View {
 struct AddFolderCard: View {
   var body: some View {
     VStack(spacing: 14) {
-      Image(systemName: "plus")
-        .font(.system(size: 34, weight: .bold))
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity)
-        .frame(height: 96)
-        .overlay {
-          UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 12)
-            .stroke(.white.opacity(0.28), style: StrokeStyle(lineWidth: 2, dash: [7]))
-        }
-        .premiumGlass(cornerRadius: 28, tint: .cyan, interactive: true)
+      ZStack {
+        UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 12)
+          .fill(.white.opacity(0.055))
+          .overlay {
+            UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 12)
+              .stroke(.cyan.opacity(0.36), style: StrokeStyle(lineWidth: 2, dash: [8]))
+          }
+
+        Image(systemName: "plus")
+          .font(.system(size: 34, weight: .bold))
+          .foregroundStyle(.white.opacity(0.9))
+          .frame(width: 62, height: 62)
+          .background(.cyan.opacity(0.18), in: Circle())
+      }
+      .frame(height: 112)
+      .shadow(color: .cyan.opacity(0.12), radius: 18, y: 8)
 
       Text("Add Folder")
         .font(.headline.weight(.black))
@@ -212,24 +228,27 @@ struct FolderCard: View {
     VStack(alignment: .leading, spacing: 12) {
       ZStack(alignment: .bottomTrailing) {
         UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 10)
-          .fill(folder.tint.color.gradient.opacity(isSelected ? 0.9 : 0.58))
+          .fill(folder.tint.color.gradient)
           .overlay(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 26)
-              .fill(.white.opacity(0.08))
+              .fill(.white.opacity(0.13))
               .frame(height: 52)
-              .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.16)))
+              .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.22)))
+          }
+          .overlay {
+            UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 10)
+              .stroke(isSelected ? .white.opacity(0.34) : .white.opacity(0.13), lineWidth: isSelected ? 2 : 1)
           }
 
         Image(systemName: folder.symbol)
           .font(.system(size: 28, weight: .heavy))
-          .foregroundStyle(folder.tint.color)
+          .foregroundStyle(.white)
           .frame(width: 58, height: 58)
-          .background(.black.opacity(0.38), in: RoundedRectangle(cornerRadius: 20))
+          .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 20))
           .padding(12)
       }
       .frame(height: 112)
-      .shadow(color: folder.tint.color.opacity(isSelected ? 0.34 : 0.14), radius: 18, y: 10)
-      .premiumGlass(cornerRadius: 28, tint: folder.tint.color, interactive: true)
+      .shadow(color: folder.tint.color.opacity(isSelected ? 0.42 : 0.22), radius: isSelected ? 24 : 14, y: 10)
 
       HStack(spacing: 8) {
         Text(folder.name)
@@ -243,7 +262,7 @@ struct FolderCard: View {
           .foregroundStyle(.white.opacity(0.78))
           .padding(.horizontal, 8)
           .padding(.vertical, 4)
-          .background(.white.opacity(0.12), in: Capsule())
+          .background(.white.opacity(0.16), in: Capsule())
       }
     }
     .rotationEffect(.degrees(isEditing ? (index.isMultiple(of: 2) ? -2.2 : 2.2) : 0))
@@ -330,7 +349,9 @@ struct ProblemRow: View {
         .background(.cyan.opacity(0.12), in: Circle())
     }
     .padding(14)
-    .premiumGlass(cornerRadius: 28, tint: folder.tint.color, interactive: true)
+    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 28))
+    .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.1)))
+    .shadow(color: folder.tint.color.opacity(0.1), radius: 16, y: 8)
   }
 }
 
