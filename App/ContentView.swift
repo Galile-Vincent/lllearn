@@ -3,6 +3,7 @@ import PhotosUI
 import SwiftUI
 
 struct ContentView: View {
+  @Environment(\.colorScheme) private var colorScheme
   @State private var store = StudyStore()
   @State private var selectedTab = 0
   @State private var selectedPhoto: PhotosPickerItem?
@@ -29,7 +30,7 @@ struct ContentView: View {
             ScreenTimeView(store: store)
           }
         }
-        .tint(.cyan)
+        .tint(StudyPalette.accent(colorScheme))
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
       }
@@ -47,11 +48,11 @@ struct ContentView: View {
         }
       }
     }
-    .preferredColorScheme(.dark)
   }
 }
 
 struct LibraryView: View {
+  @Environment(\.colorScheme) private var colorScheme
   @Bindable var store: StudyStore
   @Binding var selectedPhoto: PhotosPickerItem?
   @State private var isEditingFolders = false
@@ -67,91 +68,115 @@ struct LibraryView: View {
       StudyBackground()
 
       ScrollView {
-        VStack(alignment: .leading, spacing: 28) {
-        HeaderView(title: "VStudy", subtitle: "LaTeX-first problem library")
+        VStack(alignment: .leading, spacing: 24) {
+          HeaderView(
+            title: "VStudy",
+            subtitle: "\(store.problems.count) saved problems"
+          )
 
-        if isEditingFolders {
-          HStack {
-            Label("Tap a folder to edit", systemImage: "hand.tap")
-              .font(.subheadline.weight(.bold))
-              .foregroundStyle(.white.opacity(0.72))
+          if isEditingFolders {
+            HStack {
+              Label("Tap a folder to edit", systemImage: "hand.tap")
+                .font(.system(.subheadline, design: .rounded).weight(.bold))
+                .foregroundStyle(StudyPalette.secondaryText(colorScheme))
 
-            Spacer()
+              Spacer()
 
-            Button("Done") {
-              withAnimation(.snappy) {
-                isEditingFolders = false
-              }
-            }
-            .font(.headline.weight(.black))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .premiumGlass(cornerRadius: 20, tint: .cyan, interactive: true)
-          }
-          .transition(.opacity.combined(with: .move(edge: .top)))
-        }
-
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 22) {
-          Button {
-            editingRequest = FolderEditorRequest(folder: nil)
-          } label: {
-            AddFolderCard()
-          }
-          .buttonStyle(.plain)
-          .folderEntrance(index: 0, appeared: foldersAppeared)
-
-          ForEach(Array(store.visibleFolders.enumerated()), id: \.element.id) { index, folder in
-            Button {
-              if isEditingFolders, folder.id != StudyFolder.all.id {
-                editingRequest = FolderEditorRequest(folder: folder)
-              } else {
+              Button("Done") {
                 withAnimation(.snappy) {
-                  store.selectedFolderID = folder.id
+                  isEditingFolders = false
                 }
               }
-            } label: {
-              FolderCard(
-                folder: folder,
-                count: store.count(for: folder),
-                isSelected: store.selectedFolderID == folder.id,
-                isEditing: isEditingFolders && folder.id != StudyFolder.all.id,
-                index: index
+              .font(.system(.headline, design: .rounded).weight(.heavy))
+              .foregroundStyle(StudyPalette.primaryText(colorScheme))
+              .padding(.horizontal, 16)
+              .padding(.vertical, 10)
+              .premiumGlass(
+                cornerRadius: 20,
+                tint: StudyPalette.accent(colorScheme),
+                interactive: true
               )
             }
-            .buttonStyle(.plain)
-            .folderEntrance(index: index + 1, appeared: foldersAppeared)
-            .simultaneousGesture(
-              LongPressGesture(minimumDuration: 0.35).onEnded { _ in
-                guard folder.id != StudyFolder.all.id else { return }
-                withAnimation(.bouncy) {
-                  isEditingFolders = true
-                  editFeedback += 1
-                }
-              }
-            )
+            .padding(.horizontal, 2)
+            .transition(.opacity.combined(with: .move(edge: .top)))
           }
-        }
-        .sensoryFeedback(.impact(weight: .medium), trigger: editFeedback)
-        .onAppear { foldersAppeared = true }
+
+          LazyVGrid(
+            columns: [
+              GridItem(.flexible(), spacing: 12),
+              GridItem(.flexible(), spacing: 12)
+            ],
+            spacing: 12
+          ) {
+            Button {
+              editingRequest = FolderEditorRequest(folder: nil)
+            } label: {
+              AddFolderCard()
+            }
+            .buttonStyle(.plain)
+            .folderEntrance(index: 0, appeared: foldersAppeared)
+
+            ForEach(Array(store.visibleFolders.enumerated()), id: \.element.id) { index, folder in
+              Button {
+                if isEditingFolders, folder.id != StudyFolder.all.id {
+                  editingRequest = FolderEditorRequest(folder: folder)
+                } else {
+                  withAnimation(.snappy) {
+                    store.selectedFolderID = folder.id
+                  }
+                }
+              } label: {
+                FolderCard(
+                  folder: folder,
+                  count: store.count(for: folder),
+                  isSelected: store.selectedFolderID == folder.id,
+                  isEditing: isEditingFolders && folder.id != StudyFolder.all.id,
+                  index: index
+                )
+              }
+              .buttonStyle(.plain)
+              .folderEntrance(index: index + 1, appeared: foldersAppeared)
+              .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.35).onEnded { _ in
+                  guard folder.id != StudyFolder.all.id else { return }
+                  withAnimation(.bouncy) {
+                    isEditingFolders = true
+                    editFeedback += 1
+                  }
+                }
+              )
+            }
+          }
+          .sensoryFeedback(.impact(weight: .medium), trigger: editFeedback)
+          .onAppear { foldersAppeared = true }
 
           ProblemListSection(store: store)
         }
-        .padding(24)
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
         .padding(.bottom, 96)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
     }
     .safeAreaInset(edge: .bottom) {
       PhotosPicker(selection: $selectedPhoto, matching: .images) {
-        Label(importTitle, systemImage: importSymbol)
-          .font(.headline)
-          .foregroundStyle(.white)
-          .padding(.horizontal, 22)
-          .padding(.vertical, 16)
-          .background(.cyan.gradient, in: Capsule())
-          .premiumGlass(cornerRadius: 28, tint: .cyan, interactive: true)
-          .shadow(color: .cyan.opacity(0.35), radius: 20, y: 10)
+        HStack(spacing: 10) {
+          Image(systemName: importSymbol)
+            .font(.system(size: 20, weight: .heavy))
+
+          Text(importTitle)
+            .font(.system(.headline, design: .rounded).weight(.heavy))
+        }
+        .foregroundStyle(StudyPalette.buttonText(colorScheme))
+        .padding(.horizontal, 22)
+        .padding(.vertical, 16)
+        .background(StudyPalette.accentGradient(colorScheme), in: Capsule())
+        .premiumGlass(
+          cornerRadius: 28,
+          tint: StudyPalette.accent(colorScheme),
+          interactive: true
+        )
+        .shadow(color: StudyPalette.accent(colorScheme).opacity(0.26), radius: 20, y: 10)
       }
       .disabled(store.isImporting)
       .padding(.bottom, 10)
@@ -163,62 +188,77 @@ struct LibraryView: View {
 }
 
 struct HeaderView: View {
+  @Environment(\.colorScheme) private var colorScheme
   var title: String
   var subtitle: String
 
   var body: some View {
-    HStack(alignment: .center) {
+    HStack(alignment: .top) {
       VStack(alignment: .leading, spacing: 6) {
         Text(title)
-          .font(.system(size: 42, weight: .black, design: .rounded))
-          .foregroundStyle(.white)
+          .font(.system(.largeTitle, design: .rounded).weight(.heavy))
+          .foregroundStyle(StudyPalette.primaryText(colorScheme))
 
         Text(subtitle)
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(.white.opacity(0.62))
+          .font(.system(.subheadline, design: .rounded).weight(.semibold))
+          .foregroundStyle(StudyPalette.secondaryText(colorScheme))
       }
 
       Spacer()
 
       Button("Profile", systemImage: "person.crop.circle") {}
         .labelStyle(.iconOnly)
-        .font(.system(size: 24, weight: .bold))
-        .foregroundStyle(.white)
-        .frame(width: 58, height: 58)
-        .background(.white.opacity(0.08), in: Circle())
-        .overlay(Circle().stroke(.white.opacity(0.16)))
-        .shadow(color: .cyan.opacity(0.18), radius: 18, y: 8)
+        .font(.system(size: 25, weight: .bold))
+        .foregroundStyle(StudyPalette.primaryText(colorScheme))
+        .frame(width: 48, height: 48)
+        .premiumGlass(
+          cornerRadius: 24,
+          tint: StudyPalette.glassTint(colorScheme),
+          interactive: true
+        )
         .accessibilityLabel("Profile")
     }
   }
 }
 
 struct AddFolderCard: View {
+  @Environment(\.colorScheme) private var colorScheme
+
   var body: some View {
-    VStack(spacing: 14) {
+    VStack(spacing: 8) {
       ZStack {
         FolderShape()
-          .fill(.white.opacity(0.05))
-          .overlay {
+          .stroke(
+            StudyPalette.primaryText(colorScheme).opacity(0.58),
+            style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: [5, 5])
+          )
+          .background {
             FolderShape()
-              .stroke(.cyan.opacity(0.42), style: StrokeStyle(lineWidth: 2, dash: [8]))
+              .fill(StudyPalette.accent(colorScheme).opacity(colorScheme == .dark ? 0.16 : 0.10))
           }
-
-        Image(systemName: "plus")
-          .font(.system(size: 34, weight: .bold))
-          .foregroundStyle(.white.opacity(0.9))
+          .overlay {
+            Image(systemName: "plus")
+              .font(.system(size: 30, weight: .heavy))
+              .foregroundStyle(StudyPalette.primaryText(colorScheme))
+              .offset(y: 7)
+          }
       }
-      .frame(height: 118)
+      .frame(height: 134)
 
       Text("Add Folder")
-        .font(.headline.weight(.black))
-        .foregroundStyle(.white)
+        .font(.system(.headline, design: .rounded).weight(.heavy))
+        .foregroundStyle(StudyPalette.primaryText(colorScheme))
+        .lineLimit(1)
+        .minimumScaleFactor(0.74)
     }
+    .frame(maxWidth: .infinity, minHeight: 174)
+    .padding(.vertical, 6)
     .accessibilityElement(children: .combine)
   }
 }
 
 struct FolderCard: View {
+  @Environment(\.colorScheme) private var colorScheme
   var folder: StudyFolder
   var count: Int
   var isSelected: Bool
@@ -226,23 +266,32 @@ struct FolderCard: View {
   var index: Int
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(spacing: 8) {
       FolderGlyph(tint: folder.tint.color, symbol: folder.symbol, isSelected: isSelected)
-        .frame(height: 118)
+        .frame(height: 134)
 
-      HStack(spacing: 8) {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
         Text(folder.name)
-          .font(.headline.weight(.black))
-          .foregroundStyle(.white)
+          .font(.system(.headline, design: .rounded).weight(.heavy))
+          .foregroundStyle(StudyPalette.primaryText(colorScheme))
           .lineLimit(1)
-          .minimumScaleFactor(0.72)
+          .minimumScaleFactor(0.74)
 
         Text("\(count)")
-          .font(.caption.weight(.black))
-          .foregroundStyle(.white.opacity(0.78))
-          .padding(.horizontal, 8)
-          .padding(.vertical, 4)
-          .background(.white.opacity(0.16), in: Capsule())
+          .font(.system(.caption, design: .rounded).weight(.heavy))
+          .foregroundStyle(StudyPalette.primaryText(colorScheme).opacity(0.78))
+          .padding(.horizontal, 7)
+          .padding(.vertical, 3)
+          .background(StudyPalette.primaryText(colorScheme).opacity(0.08), in: Capsule())
+      }
+    }
+    .frame(maxWidth: .infinity, minHeight: 174)
+    .padding(.vertical, 6)
+    .background {
+      if isSelected {
+        RoundedRectangle(cornerRadius: 28, style: .continuous)
+          .fill(StudyPalette.selectionFill(colorScheme))
+          .transition(.opacity)
       }
     }
     .rotationEffect(.degrees(isEditing ? (index.isMultiple(of: 2) ? -2.2 : 2.2) : 0))
@@ -252,9 +301,9 @@ struct FolderCard: View {
       if isEditing {
         Image(systemName: "pencil")
           .font(.caption.weight(.black))
-          .foregroundStyle(.white)
+          .foregroundStyle(StudyPalette.buttonText(colorScheme))
           .frame(width: 28, height: 28)
-          .background(.black.opacity(0.42), in: Circle())
+          .background(StudyPalette.accent(colorScheme), in: Circle())
           .offset(x: 8, y: -8)
       }
     }
@@ -264,21 +313,23 @@ struct FolderCard: View {
 }
 
 struct ProblemListSection: View {
+  @Environment(\.colorScheme) private var colorScheme
   @Bindable var store: StudyStore
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: 14) {
       HStack {
         Text(store.selectedFolder.name)
-          .font(.title2.weight(.black))
-          .foregroundStyle(.white)
+          .font(.system(.title3, design: .rounded).weight(.heavy))
+          .foregroundStyle(StudyPalette.primaryText(colorScheme))
 
         Spacer()
 
         Text("\(store.filteredProblems.count) 題")
-          .font(.subheadline.weight(.bold))
-          .foregroundStyle(.white.opacity(0.62))
+          .font(.system(.subheadline, design: .rounded).weight(.bold))
+          .foregroundStyle(StudyPalette.secondaryText(colorScheme))
       }
+      .padding(.top, 2)
 
       LazyVStack(spacing: 14) {
         ForEach(store.filteredProblems) { problem in
@@ -295,126 +346,179 @@ struct ProblemListSection: View {
 }
 
 struct ProblemRow: View {
+  @Environment(\.colorScheme) private var colorScheme
   var problem: StudyProblem
   var folder: StudyFolder
 
   var body: some View {
-    HStack(spacing: 14) {
-      RoundedRectangle(cornerRadius: 22)
-        .fill(folder.tint.color.gradient)
+    HStack(spacing: 12) {
+      RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .fill(folder.tint.color.opacity(colorScheme == .dark ? 0.20 : 0.14))
         .frame(width: 70, height: 70)
         .overlay {
           Image(systemName: folder.symbol)
             .font(.title2.weight(.bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(folder.tint.color)
         }
 
       VStack(alignment: .leading, spacing: 7) {
         Text(problem.title)
-          .font(.headline.weight(.black))
-          .foregroundStyle(.white)
+          .font(.system(.headline, design: .rounded).weight(.heavy))
+          .foregroundStyle(StudyPalette.primaryText(colorScheme))
           .lineLimit(2)
 
         Text(problem.createdAt, style: .date)
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(.white.opacity(0.56))
+          .font(.system(.subheadline, design: .rounded).weight(.semibold))
+          .foregroundStyle(StudyPalette.secondaryText(colorScheme))
       }
 
       Spacer()
 
-      Image(systemName: "folder")
-        .font(.title3.weight(.bold))
-        .foregroundStyle(.cyan)
-        .frame(width: 46, height: 46)
-        .background(.cyan.opacity(0.12), in: Circle())
+      Image(systemName: "chevron.right")
+        .font(.system(size: 16, weight: .heavy))
+        .foregroundStyle(StudyPalette.secondaryText(colorScheme))
+        .frame(width: 38, height: 38)
+        .background(StudyPalette.surface(colorScheme), in: Circle())
     }
-    .padding(14)
-    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 28))
-    .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.1)))
-    .shadow(color: folder.tint.color.opacity(0.1), radius: 16, y: 8)
+    .padding(12)
+    .premiumGlass(cornerRadius: 24, tint: StudyPalette.glassTint(colorScheme), interactive: true)
+    .overlay {
+      RoundedRectangle(cornerRadius: 24, style: .continuous)
+        .stroke(StudyPalette.hairline(colorScheme), lineWidth: 1)
+    }
   }
 }
 
 struct StudyBackground: View {
+  @Environment(\.colorScheme) private var colorScheme
+
   var body: some View {
     LinearGradient(
-      colors: [
-        Color(red: 0.02, green: 0.07, blue: 0.10),
-        Color(red: 0.07, green: 0.14, blue: 0.18),
-        Color(red: 0.02, green: 0.09, blue: 0.11)
-      ],
-      startPoint: .top,
-      endPoint: .bottom
+      colors: StudyPalette.background(colorScheme),
+      startPoint: .topLeading,
+      endPoint: .bottomTrailing
     )
+    .overlay {
+      Rectangle()
+        .fill(StudyPalette.topWash(colorScheme))
+        .mask(
+          LinearGradient(
+            colors: [.white, .clear],
+            startPoint: .top,
+            endPoint: .bottom
+          )
+        )
+    }
+    .overlay(alignment: .bottom) {
+      LinearGradient(
+        colors: [
+          .clear,
+          StudyPalette.bottomWash(colorScheme)
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .frame(height: 240)
+    }
     .ignoresSafeArea()
   }
 }
 
-/// A classic folder silhouette: full-height left tab that steps down into the body.
 struct FolderShape: Shape {
-  var tabWidthRatio: CGFloat = 0.52
-  var tabHeightRatio: CGFloat = 0.22
-  var cornerRadius: CGFloat = 22
-
   func path(in rect: CGRect) -> Path {
-    let w = rect.width
-    let h = rect.height
-    let r = min(cornerRadius, h / 3)
-    let tabH = h * tabHeightRatio
-    let tabW = w * tabWidthRatio
-    let slope = r * 1.4
+    var path = Path()
+    let radius = min(rect.width, rect.height) * 0.18
+    let tabWidth = rect.width * 0.42
+    let tabHeight = rect.height * 0.16
 
-    var p = Path()
-    p.move(to: CGPoint(x: 0, y: r))
-    p.addQuadCurve(to: CGPoint(x: r, y: 0), control: CGPoint(x: 0, y: 0))
-    p.addLine(to: CGPoint(x: tabW - slope, y: 0))
-    p.addQuadCurve(to: CGPoint(x: tabW + slope * 0.5, y: tabH), control: CGPoint(x: tabW, y: 0))
-    p.addLine(to: CGPoint(x: w - r, y: tabH))
-    p.addQuadCurve(to: CGPoint(x: w, y: tabH + r), control: CGPoint(x: w, y: tabH))
-    p.addLine(to: CGPoint(x: w, y: h - r))
-    p.addQuadCurve(to: CGPoint(x: w - r, y: h), control: CGPoint(x: w, y: h))
-    p.addLine(to: CGPoint(x: r, y: h))
-    p.addQuadCurve(to: CGPoint(x: 0, y: h - r), control: CGPoint(x: 0, y: h))
-    p.closeSubpath()
-    return p
+    let topLeft = CGPoint(x: rect.minX, y: rect.minY)
+    let tabTopRight = CGPoint(x: rect.minX + tabWidth - tabHeight * 0.4, y: rect.minY)
+    let tabBottomRight = CGPoint(x: rect.minX + tabWidth + tabHeight * 0.4, y: rect.minY + tabHeight)
+    let bodyTopRight = CGPoint(x: rect.maxX, y: rect.minY + tabHeight)
+    let bottomRight = CGPoint(x: rect.maxX, y: rect.maxY)
+    let bottomLeft = CGPoint(x: rect.minX, y: rect.maxY)
+
+    path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+    path.addArc(tangent1End: topLeft, tangent2End: tabTopRight, radius: radius)
+    path.addArc(tangent1End: tabTopRight, tangent2End: tabBottomRight, radius: radius)
+    path.addArc(tangent1End: tabBottomRight, tangent2End: bodyTopRight, radius: radius * 0.5)
+    path.addArc(tangent1End: bodyTopRight, tangent2End: bottomRight, radius: radius)
+    path.addArc(tangent1End: bottomRight, tangent2End: bottomLeft, radius: radius)
+    path.addArc(tangent1End: bottomLeft, tangent2End: topLeft, radius: radius)
+    path.closeSubpath()
+    return path
   }
 }
 
-/// The visual folder: a liquid-glass folder shape with a front flap and a symbol badge.
+struct FolderPocketShape: Shape {
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    let radius = min(rect.width, rect.height) * 0.2
+    let topLeft = CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.38)
+    let topRight = CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.44)
+    let bottomRight = CGPoint(x: rect.maxX, y: rect.maxY)
+    let bottomLeft = CGPoint(x: rect.minX, y: rect.maxY)
+
+    path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+    path.addArc(tangent1End: topLeft, tangent2End: topRight, radius: radius)
+    path.addArc(tangent1End: topRight, tangent2End: bottomRight, radius: radius)
+    path.addArc(tangent1End: bottomRight, tangent2End: bottomLeft, radius: radius)
+    path.addArc(tangent1End: bottomLeft, tangent2End: topLeft, radius: radius)
+    path.closeSubpath()
+    return path
+  }
+}
+
 struct FolderGlyph: View {
+  @Environment(\.colorScheme) private var colorScheme
   var tint: Color
   var symbol: String
   var isSelected: Bool = false
   var symbolSize: CGFloat = 28
-  var badgeSize: CGFloat = 58
-  var badgeCorner: CGFloat = 20
+  var badgeSize: CGFloat = 50
+  var badgeCorner: CGFloat = 16
   var badgePadding: CGFloat = 12
-  var flapHeight: CGFloat = 50
+  var flapHeight: CGFloat = 0
 
   var body: some View {
-    ZStack(alignment: .bottomTrailing) {
-      FolderShape()
-        .fill(tint.opacity(0.55).gradient)
-        .overlay(alignment: .bottom) {
-          RoundedRectangle(cornerRadius: badgeCorner + 4, style: .continuous)
-            .fill(.white.opacity(0.14))
-            .overlay(RoundedRectangle(cornerRadius: badgeCorner + 4, style: .continuous).stroke(.white.opacity(0.22)))
-            .frame(height: flapHeight)
-            .padding(.horizontal, 7)
-            .padding(.bottom, 7)
-        }
-        .overlay {
-          FolderShape().stroke(.white.opacity(isSelected ? 0.42 : 0.16), lineWidth: isSelected ? 2 : 1)
-        }
-        .glassFolder(tint: tint)
-        .shadow(color: tint.opacity(isSelected ? 0.42 : 0.22), radius: isSelected ? 24 : 14, y: 10)
+    GeometryReader { geometry in
+      let width = geometry.size.width
+      let height = geometry.size.height
+      let folderWidth = width * 0.94
+      let folderHeight = height * 0.88
 
-      Image(systemName: symbol)
-        .font(.system(size: symbolSize, weight: .heavy))
-        .foregroundStyle(.white)
-        .frame(width: badgeSize, height: badgeSize)
-        .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: badgeCorner, style: .continuous))
-        .padding(badgePadding)
+      ZStack {
+        FolderShape()
+          .fill(StudyPalette.glassTint(colorScheme).opacity(colorScheme == .dark ? 0.70 : 0.26))
+          .frame(width: folderWidth, height: folderHeight)
+          .glassShape(FolderShape(), tint: tint.opacity(colorScheme == .dark ? 0.26 : 0.18))
+
+        FolderPocketShape()
+          .fill(StudyPalette.glassTint(colorScheme).opacity(colorScheme == .dark ? 0.82 : 0.38))
+          .frame(width: folderWidth, height: folderHeight)
+          .glassShape(FolderPocketShape(), tint: tint.opacity(colorScheme == .dark ? 0.30 : 0.18))
+          .overlay(alignment: .bottomTrailing) {
+            Image(systemName: symbol)
+              .font(.system(size: symbolSize, weight: .heavy))
+              .foregroundStyle(tint)
+              .frame(width: badgeSize, height: badgeSize)
+              .background(
+                StudyPalette.surface(colorScheme),
+                in: RoundedRectangle(cornerRadius: badgeCorner, style: .continuous)
+              )
+              .rotationEffect(.degrees(-5))
+              .padding(badgePadding)
+          }
+      }
+      .overlay {
+        if isSelected {
+          FolderPocketShape()
+            .stroke(StudyPalette.accent(colorScheme).opacity(0.48), lineWidth: 2)
+            .frame(width: folderWidth, height: folderHeight)
+        }
+      }
+      .shadow(color: tint.opacity(isSelected ? 0.24 : 0.12), radius: isSelected ? 18 : 10, y: 8)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
   }
 }
@@ -439,11 +543,15 @@ extension View {
   }
 
   @ViewBuilder
-  func glassFolder(tint: Color) -> some View {
+  func glassShape<GlassShape: Shape>(_ shape: GlassShape, tint: Color, interactive: Bool = false) -> some View {
     if #available(iOS 26.0, *) {
-      self.glassEffect(.regular.tint(tint.opacity(0.3)).interactive(), in: FolderShape())
+      if interactive {
+        self.glassEffect(.regular.tint(tint).interactive(), in: shape)
+      } else {
+        self.glassEffect(.regular.tint(tint), in: shape)
+      }
     } else {
-      self
+      self.background(.ultraThinMaterial, in: shape)
     }
   }
 
@@ -460,5 +568,94 @@ extension View {
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(.white.opacity(0.12)))
     }
+  }
+}
+
+enum StudyPalette {
+  static func background(_ scheme: ColorScheme) -> [Color] {
+    if scheme == .dark {
+      return [
+        Color(red: 0.08, green: 0.13, blue: 0.14),
+        Color(red: 0.13, green: 0.20, blue: 0.18),
+        Color(red: 0.10, green: 0.10, blue: 0.15)
+      ]
+    }
+
+    return [
+      Color(red: 0.92, green: 0.97, blue: 0.95),
+      Color(red: 0.99, green: 0.93, blue: 0.80),
+      Color(red: 0.90, green: 0.95, blue: 0.88)
+    ]
+  }
+
+  static func topWash(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.97, green: 0.78, blue: 0.47).opacity(0.10)
+      : Color.white.opacity(0.28)
+  }
+
+  static func bottomWash(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.31, green: 0.72, blue: 0.68).opacity(0.12)
+      : Color(red: 0.52, green: 0.76, blue: 0.64).opacity(0.20)
+  }
+
+  static func primaryText(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.96, green: 0.95, blue: 0.90)
+      : Color(red: 0.14, green: 0.17, blue: 0.15)
+  }
+
+  static func secondaryText(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.96, green: 0.95, blue: 0.90).opacity(0.62)
+      : Color(red: 0.25, green: 0.31, blue: 0.28).opacity(0.62)
+  }
+
+  static func accent(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.80, green: 0.53, blue: 0.31)
+      : Color(red: 0.72, green: 0.34, blue: 0.22)
+  }
+
+  static func accentGradient(_ scheme: ColorScheme) -> LinearGradient {
+    LinearGradient(
+      colors: [
+        Color(red: 0.92, green: 0.56, blue: 0.32),
+        Color(red: 0.55, green: 0.74, blue: 0.57)
+      ],
+      startPoint: .topLeading,
+      endPoint: .bottomTrailing
+    )
+  }
+
+  static func buttonText(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.13, green: 0.10, blue: 0.08)
+      : Color.white
+  }
+
+  static func glassTint(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.76, green: 0.91, blue: 0.83).opacity(0.13)
+      : Color.white.opacity(0.50)
+  }
+
+  static func surface(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.12, green: 0.17, blue: 0.16).opacity(0.82)
+      : Color(red: 0.99, green: 0.96, blue: 0.88).opacity(0.74)
+  }
+
+  static func selectionFill(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.95, green: 0.70, blue: 0.42).opacity(0.09)
+      : Color(red: 0.70, green: 0.38, blue: 0.18).opacity(0.08)
+  }
+
+  static func hairline(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color.white.opacity(0.09)
+      : Color(red: 0.23, green: 0.21, blue: 0.16).opacity(0.08)
   }
 }
