@@ -7,8 +7,9 @@ import UIKit
 @Observable
 @MainActor
 final class StudyStore {
+  var folders: [StudyFolder]
   var problems: [StudyProblem] = StudyStore.samples
-  var selectedFolder: SubjectFolder = .all
+  var selectedFolderID: String = StudyFolder.all.id
   var selectedProblem: StudyProblem?
   var examNotes: [ExamNote] = []
   var screenTimeApps: [String] = ["Messages", "Short Videos"]
@@ -19,18 +20,65 @@ final class StudyStore {
   private var taggingService = TaggingService()
   private var tutorService = TutorService()
 
+  init() {
+    if let data = UserDefaults.standard.data(forKey: "studyFolders"),
+       let decoded = try? JSONDecoder().decode([StudyFolder].self, from: data),
+       !decoded.isEmpty {
+      folders = decoded
+    } else {
+      folders = StudyFolder.defaults
+    }
+  }
+
   var filteredProblems: [StudyProblem] {
-    if selectedFolder == .all { return problems }
-    return problems.filter { $0.folder == selectedFolder }
+    if selectedFolderID == StudyFolder.all.id { return problems }
+    return problems.filter { $0.folderID == selectedFolderID }
   }
 
-  var folders: [SubjectFolder] {
-    [.all, .english, .math, .geography, .chemistry]
+  var visibleFolders: [StudyFolder] {
+    [StudyFolder.all] + folders
   }
 
-  func count(for folder: SubjectFolder) -> Int {
-    if folder == .all { return problems.count }
-    return problems.filter { $0.folder == folder }.count
+  var selectedFolder: StudyFolder {
+    folder(for: selectedFolderID)
+  }
+
+  func folder(for id: String) -> StudyFolder {
+    if id == StudyFolder.all.id { return .all }
+    return folders.first { $0.id == id } ?? StudyFolder.defaults.first { $0.id == id } ?? .all
+  }
+
+  func count(for folder: StudyFolder) -> Int {
+    if folder.id == StudyFolder.all.id { return problems.count }
+    return problems.filter { $0.folderID == folder.id }.count
+  }
+
+  func addFolder(name: String, symbol: String, tint: FolderTint) {
+    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    let folder = StudyFolder(
+      id: "folder-\(UUID().uuidString)",
+      name: trimmed.isEmpty ? "New Folder" : trimmed,
+      symbol: symbol,
+      tint: tint
+    )
+    folders.append(folder)
+    selectedFolderID = folder.id
+    saveFolders()
+  }
+
+  func updateFolder(_ folder: StudyFolder, name: String, symbol: String, tint: FolderTint) {
+    guard let index = folders.firstIndex(where: { $0.id == folder.id }) else { return }
+    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    folders[index].name = trimmed.isEmpty ? folder.name : trimmed
+    folders[index].symbol = symbol
+    folders[index].tint = tint
+    saveFolders()
+  }
+
+  private func saveFolders() {
+    if let data = try? JSONEncoder().encode(folders) {
+      UserDefaults.standard.set(data, forKey: "studyFolders")
+    }
   }
 
   func importProblem(from item: PhotosPickerItem?) async {
@@ -48,7 +96,7 @@ final class StudyStore {
       title: draft.title,
       problemText: draft.problemText,
       options: draft.options,
-      folder: draft.folder,
+      folderID: draft.folderID,
       tags: tags,
       createdAt: Date(),
       sourceImageName: nil,
@@ -61,22 +109,12 @@ final class StudyStore {
     )
 
     problems.insert(problem, at: 0)
-    selectedFolder = problem.folder
+    selectedFolderID = problem.folderID
     selectedProblem = problem
   }
 
   func addFolder(named name: String) {
-    let fallback = StudyProblem(
-      title: "\(name) Review Set",
-      problemText: "這裡會收集 \(name) 的題目、提問紀錄與考前整理。",
-      options: [],
-      folder: .english,
-      tags: [KnowledgeTag(name: name, mastery: 0.5, related: [])],
-      createdAt: Date(),
-      sourceImageName: nil,
-      conversations: []
-    )
-    problems.append(fallback)
+    addFolder(name: name, symbol: "folder", tint: .cyan)
   }
 
   func sendTutorMessage(_ text: String, mode: TutorMode, for problem: StudyProblem) {
@@ -89,8 +127,8 @@ final class StudyStore {
     selectedProblem = problems[index]
   }
 
-  func generateExamNote(for folder: SubjectFolder) -> ExamNote {
-    let folderProblems = folder == .all ? problems : problems.filter { $0.folder == folder }
+  func generateExamNote(for folder: StudyFolder) -> ExamNote {
+    let folderProblems = folder.id == StudyFolder.all.id ? problems : problems.filter { $0.folderID == folder.id }
     let weakTags = folderProblems
       .flatMap(\.tags)
       .sorted { $0.mastery < $1.mastery }
@@ -104,7 +142,7 @@ final class StudyStore {
       .prefix(3)
 
     let markdown = """
-    **考前重點：** 這份筆記根據 \(folder.rawValue) 題目與提問紀錄整理，優先補強低掌握度概念。
+    **考前重點：** 這份筆記根據 \(folder.name) 題目與提問紀錄整理，優先補強低掌握度概念。
 
     **需要補強：** \(weakTags.isEmpty ? "尚未累積足夠標籤" : weakTags.joined(separator: "、"))
 
@@ -119,7 +157,7 @@ final class StudyStore {
 
     let note = ExamNote(
       folder: folder,
-      title: "\(folder.rawValue) Exam Note",
+      title: "\(folder.name) Exam Note",
       markdown: markdown,
       generatedAt: Date()
     )
@@ -149,7 +187,7 @@ final class StudyStore {
         title: "Geography Question about Moroccan Skiing",
         problemText: "在摩洛哥的亞特拉斯山脈滑雪是一種獨特的「非洲滑雪」體驗。主要滑雪場位於馬拉喀什附近的 Oukaimeden，海拔高達 $2,600-3,200$ 公尺。請問亞特拉斯山的降雪最可能是下列哪一個方向的風帶來的水氣？",
         options: ["A. 來自大西洋的西風", "B. 來自撒哈拉沙漠的東風", "C. 來自地中海的東北風", "D. 來自印度洋的季風"],
-        folder: .geography,
+        folderID: "geography",
         tags: geoTags,
         createdAt: .now.addingTimeInterval(-86400),
         sourceImageName: nil,
@@ -161,7 +199,7 @@ final class StudyStore {
         title: "下列表格中的數據，哪一組最可能表示硫酸水溶液？",
         problemText: "下列表格中的數據，哪一組最可能表示 $1.5\\,M$ 的硫酸水溶液？請根據濃度、導電度與酸鹼性判斷。",
         options: ["A. pH 接近 $7$", "B. pH 小於 $2$", "C. 不導電", "D. 呈鹼性"],
-        folder: .chemistry,
+        folderID: "chemistry",
         tags: [
           KnowledgeTag(name: "強酸", mastery: 0.46, related: ["電解質"]),
           KnowledgeTag(name: "莫耳濃度", mastery: 0.51, related: ["強酸"])
@@ -174,7 +212,7 @@ final class StudyStore {
         title: "下列敘述何者錯誤？",
         problemText: "閱讀短文後，判斷下列敘述何者與作者觀點不一致。",
         options: ["A. 作者支持保留原文脈絡", "B. 作者認為例子可協助理解", "C. 作者完全否定比較閱讀", "D. 作者提醒讀者注意語氣"],
-        folder: .english,
+        folderID: "english",
         tags: [
           KnowledgeTag(name: "作者觀點", mastery: 0.57, related: ["反向題"]),
           KnowledgeTag(name: "反向題", mastery: 0.33, related: ["作者觀點"])

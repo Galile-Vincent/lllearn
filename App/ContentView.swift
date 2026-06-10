@@ -51,7 +51,9 @@ struct ContentView: View {
 struct LibraryView: View {
   @Bindable var store: StudyStore
   @Binding var selectedPhoto: PhotosPickerItem?
-  @State private var showImporter = false
+  @State private var isEditingFolders = false
+  @State private var editingRequest: FolderEditorRequest?
+  @State private var editFeedback = 0
 
   var body: some View {
     let importTitle = store.isImporting ? "Extracting" : "Add Problem"
@@ -61,24 +63,67 @@ struct LibraryView: View {
       VStack(alignment: .leading, spacing: 28) {
         HeaderView(title: "VStudy", subtitle: "LaTeX-first problem library")
 
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 22) {
-          AddFolderCard()
+        if isEditingFolders {
+          HStack {
+            Label("Tap a folder to edit", systemImage: "hand.tap")
+              .font(.subheadline.weight(.bold))
+              .foregroundStyle(.white.opacity(0.72))
 
-          ForEach(store.folders) { folder in
-            Button {
+            Spacer()
+
+            Button("Done") {
               withAnimation(.snappy) {
-                store.selectedFolder = folder
+                isEditingFolders = false
+              }
+            }
+            .font(.headline.weight(.black))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .premiumGlass(cornerRadius: 20, tint: .cyan, interactive: true)
+          }
+          .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 22) {
+          Button {
+            editingRequest = FolderEditorRequest(folder: nil)
+          } label: {
+            AddFolderCard()
+          }
+          .buttonStyle(.plain)
+
+          ForEach(Array(store.visibleFolders.enumerated()), id: \.element.id) { index, folder in
+            Button {
+              if isEditingFolders, folder.id != StudyFolder.all.id {
+                editingRequest = FolderEditorRequest(folder: folder)
+              } else {
+                withAnimation(.snappy) {
+                  store.selectedFolderID = folder.id
+                }
               }
             } label: {
               FolderCard(
                 folder: folder,
                 count: store.count(for: folder),
-                isSelected: store.selectedFolder == folder
+                isSelected: store.selectedFolderID == folder.id,
+                isEditing: isEditingFolders && folder.id != StudyFolder.all.id,
+                index: index
               )
             }
             .buttonStyle(.plain)
+            .simultaneousGesture(
+              LongPressGesture(minimumDuration: 0.35).onEnded { _ in
+                guard folder.id != StudyFolder.all.id else { return }
+                withAnimation(.bouncy) {
+                  isEditingFolders = true
+                  editFeedback += 1
+                }
+              }
+            )
           }
         }
+        .sensoryFeedback(.impact(weight: .medium), trigger: editFeedback)
 
         ProblemListSection(store: store)
       }
@@ -93,10 +138,14 @@ struct LibraryView: View {
           .padding(.horizontal, 22)
           .padding(.vertical, 16)
           .background(.cyan.gradient, in: Capsule())
+          .premiumGlass(cornerRadius: 28, tint: .cyan, interactive: true)
           .shadow(color: .cyan.opacity(0.35), radius: 20, y: 10)
       }
       .disabled(store.isImporting)
       .padding(.bottom, 10)
+    }
+    .sheet(item: $editingRequest) { request in
+      FolderEditorView(store: store, request: request)
     }
   }
 }
@@ -124,8 +173,7 @@ struct HeaderView: View {
         .font(.system(size: 24, weight: .bold))
         .foregroundStyle(.white)
         .frame(width: 58, height: 58)
-        .background(.white.opacity(0.1), in: Circle())
-        .overlay(Circle().stroke(.white.opacity(0.16)))
+        .premiumGlass(cornerRadius: 29, tint: .cyan, interactive: true)
         .accessibilityLabel("Profile")
     }
   }
@@ -141,8 +189,9 @@ struct AddFolderCard: View {
         .frame(height: 96)
         .overlay {
           UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 12)
-            .stroke(.white.opacity(0.58), style: StrokeStyle(lineWidth: 2, dash: [7]))
+            .stroke(.white.opacity(0.28), style: StrokeStyle(lineWidth: 2, dash: [7]))
         }
+        .premiumGlass(cornerRadius: 28, tint: .cyan, interactive: true)
 
       Text("Add Folder")
         .font(.headline.weight(.black))
@@ -153,15 +202,17 @@ struct AddFolderCard: View {
 }
 
 struct FolderCard: View {
-  var folder: SubjectFolder
+  var folder: StudyFolder
   var count: Int
   var isSelected: Bool
+  var isEditing: Bool
+  var index: Int
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       ZStack(alignment: .bottomTrailing) {
         UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 10)
-          .fill(folder.tint.gradient.opacity(isSelected ? 0.9 : 0.58))
+          .fill(folder.tint.color.gradient.opacity(isSelected ? 0.9 : 0.58))
           .overlay(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 26)
               .fill(.white.opacity(0.08))
@@ -171,16 +222,17 @@ struct FolderCard: View {
 
         Image(systemName: folder.symbol)
           .font(.system(size: 28, weight: .heavy))
-          .foregroundStyle(folder.tint)
+          .foregroundStyle(folder.tint.color)
           .frame(width: 58, height: 58)
           .background(.black.opacity(0.38), in: RoundedRectangle(cornerRadius: 20))
           .padding(12)
       }
       .frame(height: 112)
-      .shadow(color: folder.tint.opacity(isSelected ? 0.34 : 0.14), radius: 18, y: 10)
+      .shadow(color: folder.tint.color.opacity(isSelected ? 0.34 : 0.14), radius: 18, y: 10)
+      .premiumGlass(cornerRadius: 28, tint: folder.tint.color, interactive: true)
 
       HStack(spacing: 8) {
-        Text(folder.rawValue)
+        Text(folder.name)
           .font(.headline.weight(.black))
           .foregroundStyle(.white)
           .lineLimit(1)
@@ -194,8 +246,21 @@ struct FolderCard: View {
           .background(.white.opacity(0.12), in: Capsule())
       }
     }
+    .rotationEffect(.degrees(isEditing ? (index.isMultiple(of: 2) ? -2.2 : 2.2) : 0))
+    .scaleEffect(isEditing ? 0.98 : 1)
+    .animation(.easeInOut(duration: 0.14).repeatForever(autoreverses: true), value: isEditing)
+    .overlay(alignment: .topTrailing) {
+      if isEditing {
+        Image(systemName: "pencil")
+          .font(.caption.weight(.black))
+          .foregroundStyle(.white)
+          .frame(width: 28, height: 28)
+          .background(.black.opacity(0.42), in: Circle())
+          .offset(x: 8, y: -8)
+      }
+    }
     .accessibilityElement(children: .combine)
-    .accessibilityLabel("\(folder.rawValue), \(count) problems")
+    .accessibilityLabel("\(folder.name), \(count) problems")
   }
 }
 
@@ -205,7 +270,7 @@ struct ProblemListSection: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
-        Text(store.selectedFolder.rawValue)
+        Text(store.selectedFolder.name)
           .font(.title2.weight(.black))
           .foregroundStyle(.white)
 
@@ -221,7 +286,7 @@ struct ProblemListSection: View {
           Button {
             store.selectedProblem = problem
           } label: {
-            ProblemRow(problem: problem)
+            ProblemRow(problem: problem, folder: store.folder(for: problem.folderID))
           }
           .buttonStyle(.plain)
         }
@@ -232,14 +297,15 @@ struct ProblemListSection: View {
 
 struct ProblemRow: View {
   var problem: StudyProblem
+  var folder: StudyFolder
 
   var body: some View {
     HStack(spacing: 14) {
       RoundedRectangle(cornerRadius: 22)
-        .fill(problem.folder.tint.gradient)
+        .fill(folder.tint.color.gradient)
         .frame(width: 70, height: 70)
         .overlay {
-          Image(systemName: problem.folder.symbol)
+          Image(systemName: folder.symbol)
             .font(.title2.weight(.bold))
             .foregroundStyle(.white)
         }
@@ -264,8 +330,7 @@ struct ProblemRow: View {
         .background(.cyan.opacity(0.12), in: Circle())
     }
     .padding(14)
-    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 28))
-    .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.08)))
+    .premiumGlass(cornerRadius: 28, tint: folder.tint.color, interactive: true)
   }
 }
 
@@ -273,13 +338,30 @@ struct StudyBackground: View {
   var body: some View {
     LinearGradient(
       colors: [
-        Color(red: 0.02, green: 0.08, blue: 0.10),
-        Color(red: 0.05, green: 0.18, blue: 0.20),
-        Color(red: 0.03, green: 0.11, blue: 0.09)
+        Color(red: 0.02, green: 0.07, blue: 0.10),
+        Color(red: 0.07, green: 0.14, blue: 0.18),
+        Color(red: 0.02, green: 0.09, blue: 0.11)
       ],
       startPoint: .top,
       endPoint: .bottom
     )
     .ignoresSafeArea()
+  }
+}
+
+extension View {
+  @ViewBuilder
+  func premiumGlass(cornerRadius: CGFloat, tint: Color = .white, interactive: Bool = false) -> some View {
+    if #available(iOS 26.0, *) {
+      if interactive {
+        self.glassEffect(.regular.tint(tint.opacity(0.16)).interactive(), in: .rect(cornerRadius: cornerRadius))
+      } else {
+        self.glassEffect(.regular.tint(tint.opacity(0.12)), in: .rect(cornerRadius: cornerRadius))
+      }
+    } else {
+      self
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius))
+        .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(.white.opacity(0.12)))
+    }
   }
 }

@@ -4,9 +4,13 @@ import UIKit
 
 struct ExamNotesView: View {
   @Bindable var store: StudyStore
-  @State private var selectedFolder: SubjectFolder = .english
+  @State private var selectedFolderID = "english"
   @State private var latestNote: ExamNote?
   @State private var exportDocument: ExportDocument?
+
+  private var selectedFolder: StudyFolder {
+    store.folder(for: selectedFolderID)
+  }
 
   var body: some View {
     ScrollView {
@@ -14,10 +18,10 @@ struct ExamNotesView: View {
         HeaderView(title: "Pre Exam", subtitle: "One-tap notes from folders and tutor questions")
 
         VStack(alignment: .leading, spacing: 16) {
-          Picker("Folder", selection: $selectedFolder) {
-            ForEach(store.folders.filter { $0 != .all }) { folder in
-              Label(folder.rawValue, systemImage: folder.symbol)
-                .tag(folder)
+          Picker("Folder", selection: $selectedFolderID) {
+            ForEach(store.folders) { folder in
+              Label(folder.name, systemImage: folder.symbol)
+                .tag(folder.id)
             }
           }
           .pickerStyle(.menu)
@@ -64,7 +68,7 @@ struct ExamNotesView: View {
               } label: {
                 HStack {
                   Image(systemName: note.folder.symbol)
-                    .foregroundStyle(note.folder.tint)
+                    .foregroundStyle(note.folder.tint.color)
                     .frame(width: 42, height: 42)
                     .background(.white.opacity(0.08), in: Circle())
 

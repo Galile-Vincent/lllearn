@@ -1,32 +1,52 @@
 import Foundation
 import SwiftUI
 
-enum SubjectFolder: String, CaseIterable, Identifiable {
-  case all = "All Problems"
-  case english = "English"
-  case math = "數學"
-  case geography = "Geography"
-  case chemistry = "Chemistry"
+struct StudyFolder: Identifiable, Hashable, Codable {
+  var id: String
+  var name: String
+  var symbol: String
+  var tint: FolderTint
+
+  static var all: StudyFolder {
+    StudyFolder(id: "all", name: "All Problems", symbol: "tray.full", tint: .cyan)
+  }
+
+  static var defaults: [StudyFolder] {
+    [
+      StudyFolder(id: "english", name: "English", symbol: "book.closed", tint: .teal),
+      StudyFolder(id: "math", name: "數學", symbol: "function", tint: .orange),
+      StudyFolder(id: "geography", name: "Geography", symbol: "globe.asia.australia", tint: .green),
+      StudyFolder(id: "chemistry", name: "Chemistry", symbol: "testtube.2", tint: .purple)
+    ]
+  }
+}
+
+enum FolderTint: String, CaseIterable, Identifiable, Codable {
+  case blue
+  case green
+  case cyan
+  case red
+  case orange
+  case purple
+  case pink
+  case teal
+  case indigo
+  case yellow
 
   var id: String { rawValue }
 
-  var symbol: String {
+  var color: Color {
     switch self {
-    case .all: "tray.full"
-    case .english: "book.closed"
-    case .math: "function"
-    case .geography: "globe.asia.australia"
-    case .chemistry: "testtube.2"
-    }
-  }
-
-  var tint: Color {
-    switch self {
-    case .all: .cyan
-    case .english: .teal
-    case .math: .orange
-    case .geography: .green
-    case .chemistry: .purple
+    case .blue: .blue
+    case .green: .green
+    case .cyan: .cyan
+    case .red: .red
+    case .orange: .orange
+    case .purple: .purple
+    case .pink: .pink
+    case .teal: .teal
+    case .indigo: .indigo
+    case .yellow: .yellow
     }
   }
 }
@@ -43,7 +63,7 @@ struct StudyProblem: Identifiable, Hashable {
   var title: String
   var problemText: String
   var options: [String]
-  var folder: SubjectFolder
+  var folderID: String
   var tags: [KnowledgeTag]
   var createdAt: Date
   var sourceImageName: String?
@@ -83,7 +103,7 @@ enum TutorRole: String, Hashable {
 
 struct ExamNote: Identifiable, Hashable {
   var id = UUID()
-  var folder: SubjectFolder
+  var folder: StudyFolder
   var title: String
   var markdown: String
   var generatedAt: Date

@@ -14,9 +14,13 @@ struct ProblemDetailView: View {
     store.problems.first { $0.id == problem.id } ?? problem
   }
 
+  private var currentFolder: StudyFolder {
+    store.folder(for: currentProblem.folderID)
+  }
+
   var body: some View {
     ZStack {
-      DetailBackground(folder: currentProblem.folder)
+      DetailBackground(folder: currentFolder)
 
       ScrollView {
         VStack(alignment: .leading, spacing: 24) {
@@ -75,11 +79,11 @@ struct ProblemDetailView: View {
 
       Spacer()
 
-      Image(systemName: currentProblem.folder.symbol)
+      Image(systemName: currentFolder.symbol)
         .font(.title2.weight(.black))
         .foregroundStyle(.white)
         .frame(width: 56, height: 56)
-        .background(currentProblem.folder.tint.opacity(0.28), in: Circle())
+        .background(currentFolder.tint.color.opacity(0.28), in: Circle())
     }
   }
 
@@ -256,12 +260,12 @@ struct LatexBlock: View {
 }
 
 struct DetailBackground: View {
-  var folder: SubjectFolder
+  var folder: StudyFolder
 
   var body: some View {
     LinearGradient(
       colors: [
-        folder.tint.opacity(0.48),
+        folder.tint.color.opacity(0.48),
         Color(red: 0.11, green: 0.10, blue: 0.05),
         Color(red: 0.04, green: 0.05, blue: 0.04)
       ],

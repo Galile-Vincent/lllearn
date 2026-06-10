@@ -8,7 +8,7 @@ struct ExtractedProblemDraft {
   var title: String
   var problemText: String
   var options: [String]
-  var folder: SubjectFolder
+  var folderID: String
 }
 
 struct ProblemExtractionService {
@@ -30,7 +30,7 @@ struct ProblemExtractionService {
       title: title(from: problemText),
       problemText: normalizeMath(problemText),
       options: options.map(normalizeMath),
-      folder: inferFolder(from: problemText)
+      folderID: inferFolderID(from: problemText)
     )
   }
 
@@ -62,12 +62,12 @@ struct ProblemExtractionService {
     return String(firstLine.prefix(58))
   }
 
-  private func inferFolder(from text: String) -> SubjectFolder {
+  private func inferFolderID(from text: String) -> String {
     let lower = text.lowercased()
-    if lower.contains("function") || lower.contains("solve") || text.contains("方程") { return .math }
-    if lower.contains("molecule") || lower.contains("acid") || text.contains("溶液") { return .chemistry }
-    if lower.contains("morocco") || lower.contains("wind") || text.contains("地形") { return .geography }
-    return .english
+    if lower.contains("function") || lower.contains("solve") || text.contains("方程") { return "math" }
+    if lower.contains("molecule") || lower.contains("acid") || text.contains("溶液") { return "chemistry" }
+    if lower.contains("morocco") || lower.contains("wind") || text.contains("地形") { return "geography" }
+    return "english"
   }
 
   private func normalizeMath(_ input: String) -> String {

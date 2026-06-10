@@ -106,7 +106,7 @@ struct ReviewGateView: View {
 
   var body: some View {
     ZStack {
-      DetailBackground(folder: review.problem.folder)
+      DetailBackground(folder: store.folder(for: review.problem.folderID))
 
       VStack(alignment: .leading, spacing: 24) {
         HStack {
