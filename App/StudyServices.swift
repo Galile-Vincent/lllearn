@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModels
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -13,8 +14,16 @@ struct ExtractedProblemDraft {
 
 struct ProblemExtractionService {
   func extract(from image: UIImage?) async -> ExtractedProblemDraft {
-    let recognized = await recognizeText(in: image)
+    let recognized = await recognizeText(from: image)
     let text = recognized.isEmpty ? unreadableProblem : recognized
+    if let structured = await structureWithFoundationModel(text) {
+      return structured
+    }
+
+    return parseDraft(from: text)
+  }
+
+  private func parseDraft(from text: String) -> ExtractedProblemDraft {
     let lines = text
       .components(separatedBy: .newlines)
       .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -34,8 +43,14 @@ struct ProblemExtractionService {
     )
   }
 
-  private func recognizeText(in image: UIImage?) async -> String {
+  private func recognizeText(from image: UIImage?) async -> String {
     guard let cgImage = image?.cgImage else { return "" }
+
+    if #available(iOS 27.0, *) {
+      if let text = try? await recognizeTextWithSwiftVision(cgImage), text.isEmpty == false {
+        return text
+      }
+    }
 
     return await withCheckedContinuation { continuation in
       let request = VNRecognizeTextRequest { request, _ in
@@ -47,6 +62,7 @@ struct ProblemExtractionService {
       }
       request.recognitionLevel = .accurate
       request.usesLanguageCorrection = true
+      request.automaticallyDetectsLanguage = true
 
       let handler = VNImageRequestHandler(cgImage: cgImage)
       do {
@@ -54,6 +70,64 @@ struct ProblemExtractionService {
       } catch {
         continuation.resume(returning: "")
       }
+    }
+  }
+
+  @available(iOS 27.0, *)
+  private func recognizeTextWithSwiftVision(_ cgImage: CGImage) async throws -> String {
+    var request = RecognizeTextRequest(.revision3)
+    request.recognitionLevel = .accurate
+    request.automaticallyDetectsLanguage = true
+    request.usesLanguageCorrection = true
+    request.recognitionLanguages = [
+      Locale.Language(identifier: "zh-Hant"),
+      Locale.Language(identifier: "en")
+    ]
+    request.customWords = [
+      "LaTeX", "sqrt", "frac", "theta", "pi", "geq", "leq",
+      "方程", "函數", "溶液", "地形", "閱讀理解"
+    ]
+
+    let handler = ImageRequestHandler(cgImage)
+    let observations = try await handler.perform(request)
+    return observations
+      .compactMap { $0.topCandidates(1).first?.string }
+      .joined(separator: "\n")
+  }
+
+  private func structureWithFoundationModel(_ text: String) async -> ExtractedProblemDraft? {
+    guard #available(iOS 26.0, *) else { return nil }
+    guard text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return nil }
+    guard SystemLanguageModel.default.isAvailable else { return nil }
+
+    do {
+      let session = LanguageModelSession(
+        instructions: """
+        Clean OCR from a homework or exam image. Preserve Traditional Chinese and English. Return only the student's problem content. Do not solve it.
+        """
+      )
+      let response = try await session.respond(
+        to: """
+        OCR text:
+        \(text)
+
+        Extract a short title, the main problem statement, multiple-choice options if present, and a subject folder id. Use one of these folder ids when possible: math, chemistry, geography, english. Keep math in LaTeX-friendly plain text.
+        """,
+        generating: StructuredProblemDraft.self,
+        options: GenerationOptions(toolCallingMode: .disallowed)
+      )
+      let content = response.content
+      let problemText = content.problemText.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard problemText.isEmpty == false else { return nil }
+
+      return ExtractedProblemDraft(
+        title: content.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? title(from: problemText) : content.title,
+        problemText: normalizeMath(problemText),
+        options: content.options.map(normalizeMath),
+        folderID: normalizedFolderID(content.folderID, fallbackText: problemText)
+      )
+    } catch {
+      return nil
     }
   }
 
@@ -70,6 +144,14 @@ struct ProblemExtractionService {
     return "english"
   }
 
+  private func normalizedFolderID(_ folderID: String, fallbackText: String) -> String {
+    let normalized = folderID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if ["math", "chemistry", "geography", "english"].contains(normalized) {
+      return normalized
+    }
+    return inferFolderID(from: fallbackText)
+  }
+
   private func normalizeMath(_ input: String) -> String {
     input
       .replacingOccurrences(of: "√", with: "$\\sqrt{}$")
@@ -83,6 +165,22 @@ struct ProblemExtractionService {
     No readable text was found. Open this item and ask the tutor to help reconstruct the question from your image.
     """
   }
+}
+
+@available(iOS 26.0, *)
+@Generable
+private struct StructuredProblemDraft {
+  @Guide(description: "A concise title for the extracted problem.")
+  var title: String
+
+  @Guide(description: "The cleaned main problem statement. Do not include the answer.")
+  var problemText: String
+
+  @Guide(description: "Multiple-choice options, preserving labels like A. B. C. D. Leave empty if none exist.")
+  var options: [String]
+
+  @Guide(description: "One folder id: math, chemistry, geography, or english.")
+  var folderID: String
 }
 
 struct TaggingService {
