@@ -14,7 +14,7 @@ struct ExtractedProblemDraft {
 struct ProblemExtractionService {
   func extract(from image: UIImage?) async -> ExtractedProblemDraft {
     let recognized = await recognizeText(in: image)
-    let text = recognized.isEmpty ? sampleProblem : recognized
+    let text = recognized.isEmpty ? unreadableProblem : recognized
     let lines = text
       .components(separatedBy: .newlines)
       .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -24,7 +24,7 @@ struct ProblemExtractionService {
       line.range(of: #"^[A-Dabcd][\).、]"#, options: .regularExpression) != nil
     }
     let problemLines = lines.filter { line in !options.contains(line) }
-    let problemText = problemLines.isEmpty ? sampleProblem : problemLines.joined(separator: "\n")
+    let problemText = problemLines.isEmpty ? unreadableProblem : problemLines.joined(separator: "\n")
 
     return ExtractedProblemDraft(
       title: title(from: problemText),
@@ -77,13 +77,10 @@ struct ProblemExtractionService {
       .replacingOccurrences(of: " ≥ ", with: " $\\\\ge$ ")
   }
 
-  private var sampleProblem: String {
+  private var unreadableProblem: String {
     """
-    在摩洛哥的亞特拉斯山脈滑雪是一種獨特的「非洲滑雪」體驗。主要滑雪場位於馬拉喀什附近的 Oukaimeden，海拔高達 2,600-3,200 公尺。請問亞特拉斯山的降雪最可能是下列哪一個方向的風帶來的水氣？
-    A. 來自大西洋的西風
-    B. 來自撒哈拉沙漠的東風
-    C. 來自地中海的東北風
-    D. 來自印度洋的季風
+    Imported problem
+    No readable text was found. Open this item and ask the tutor to help reconstruct the question from your image.
     """
   }
 }

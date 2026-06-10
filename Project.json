@@ -19,6 +19,12 @@
           "package": "LaTeXSwiftUI"
         }
       ],
+      "entitlements": {
+        "path": "App\/App.entitlements",
+        "properties": {
+          "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)$(CFBundleIdentifier)"
+        }
+      },
       "info": {
         "path": "App\/Info.plist",
         "properties": {

@@ -8,25 +8,34 @@ import UIKit
 @MainActor
 final class StudyStore {
   var folders: [StudyFolder]
-  var problems: [StudyProblem] = StudyStore.samples
+  var problems: [StudyProblem]
   var selectedFolderID: String = StudyFolder.all.id
   var selectedProblem: StudyProblem?
-  var examNotes: [ExamNote] = []
+  var examNotes: [ExamNote]
   var screenTimeApps: [String] = ["Messages", "Short Videos"]
   var pendingReview: ScreenTimeReview?
   var isImporting = false
 
+  @ObservationIgnored private let cloudStore = NSUbiquitousKeyValueStore.default
+  @ObservationIgnored private var cloudObserver: NSObjectProtocol?
   private var extractionService = ProblemExtractionService()
   private var taggingService = TaggingService()
   private var tutorService = TutorService()
 
   init() {
-    if let data = UserDefaults.standard.data(forKey: "studyFolders"),
-       let decoded = try? JSONDecoder().decode([StudyFolder].self, from: data),
-       !decoded.isEmpty {
-      folders = decoded
-    } else {
-      folders = StudyFolder.defaults
+    folders = []
+    problems = []
+    examNotes = []
+    loadCloudSnapshot()
+    cloudStore.synchronize()
+    cloudObserver = NotificationCenter.default.addObserver(
+      forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+      object: cloudStore,
+      queue: .main
+    ) { [weak self] _ in
+      Task { @MainActor in
+        self?.loadCloudSnapshot()
+      }
     }
   }
 
@@ -45,7 +54,7 @@ final class StudyStore {
 
   func folder(for id: String) -> StudyFolder {
     if id == StudyFolder.all.id { return .all }
-    return folders.first { $0.id == id } ?? StudyFolder.defaults.first { $0.id == id } ?? .all
+    return folders.first { $0.id == id } ?? inferredFolder(for: id)
   }
 
   func count(for folder: StudyFolder) -> Int {
@@ -63,7 +72,7 @@ final class StudyStore {
     )
     folders.append(folder)
     selectedFolderID = folder.id
-    saveFolders()
+    saveCloudSnapshot()
   }
 
   func updateFolder(_ folder: StudyFolder, name: String, symbol: String, tint: FolderTint) {
@@ -72,13 +81,7 @@ final class StudyStore {
     folders[index].name = trimmed.isEmpty ? folder.name : trimmed
     folders[index].symbol = symbol
     folders[index].tint = tint
-    saveFolders()
-  }
-
-  private func saveFolders() {
-    if let data = try? JSONEncoder().encode(folders) {
-      UserDefaults.standard.set(data, forKey: "studyFolders")
-    }
+    saveCloudSnapshot()
   }
 
   func importProblem(from item: PhotosPickerItem?) async {
@@ -92,6 +95,7 @@ final class StudyStore {
 
     let draft = await extractionService.extract(from: image)
     let tags = taggingService.tags(for: draft)
+    ensureFolderExists(for: draft.folderID)
     let problem = StudyProblem(
       title: draft.title,
       problemText: draft.problemText,
@@ -111,6 +115,7 @@ final class StudyStore {
     problems.insert(problem, at: 0)
     selectedFolderID = problem.folderID
     selectedProblem = problem
+    saveCloudSnapshot()
   }
 
   func addFolder(named name: String) {
@@ -125,6 +130,7 @@ final class StudyStore {
     let reply = tutorService.reply(to: text, mode: mode, problem: problems[index])
     problems[index].conversations.append(TutorMessage(role: .tutor, text: reply))
     selectedProblem = problems[index]
+    saveCloudSnapshot()
   }
 
   func generateExamNote(for folder: StudyFolder) -> ExamNote {
@@ -162,6 +168,7 @@ final class StudyStore {
       generatedAt: Date()
     )
     examNotes.insert(note, at: 0)
+    saveCloudSnapshot()
     return note
   }
 
@@ -175,52 +182,53 @@ final class StudyStore {
     pendingReview = nil
   }
 
-  static var samples: [StudyProblem] {
-    let geoTags = [
-      KnowledgeTag(name: "地形雨", mastery: 0.42, related: ["盛行風", "水氣來源"]),
-      KnowledgeTag(name: "盛行風", mastery: 0.35, related: ["地形雨", "非洲氣候"]),
-      KnowledgeTag(name: "水氣來源", mastery: 0.5, related: ["盛行風"])
-    ]
+  private func loadCloudSnapshot() {
+    guard let data = cloudStore.data(forKey: CloudSnapshot.key),
+          let snapshot = try? JSONDecoder().decode(CloudSnapshot.self, from: data) else {
+      return
+    }
 
-    return [
-      StudyProblem(
-        title: "Geography Question about Moroccan Skiing",
-        problemText: "在摩洛哥的亞特拉斯山脈滑雪是一種獨特的「非洲滑雪」體驗。主要滑雪場位於馬拉喀什附近的 Oukaimeden，海拔高達 $2,600-3,200$ 公尺。請問亞特拉斯山的降雪最可能是下列哪一個方向的風帶來的水氣？",
-        options: ["A. 來自大西洋的西風", "B. 來自撒哈拉沙漠的東風", "C. 來自地中海的東北風", "D. 來自印度洋的季風"],
-        folderID: "geography",
-        tags: geoTags,
-        createdAt: .now.addingTimeInterval(-86400),
-        sourceImageName: nil,
-        conversations: [
-          TutorMessage(role: .tutor, text: "先看題目裡的水氣來源，不急著選答案。\n\n哪個選項最像是從海洋帶來濕空氣？")
-        ]
-      ),
-      StudyProblem(
-        title: "下列表格中的數據，哪一組最可能表示硫酸水溶液？",
-        problemText: "下列表格中的數據，哪一組最可能表示 $1.5\\,M$ 的硫酸水溶液？請根據濃度、導電度與酸鹼性判斷。",
-        options: ["A. pH 接近 $7$", "B. pH 小於 $2$", "C. 不導電", "D. 呈鹼性"],
-        folderID: "chemistry",
-        tags: [
-          KnowledgeTag(name: "強酸", mastery: 0.46, related: ["電解質"]),
-          KnowledgeTag(name: "莫耳濃度", mastery: 0.51, related: ["強酸"])
-        ],
-        createdAt: .now.addingTimeInterval(-172800),
-        sourceImageName: nil,
-        conversations: []
-      ),
-      StudyProblem(
-        title: "下列敘述何者錯誤？",
-        problemText: "閱讀短文後，判斷下列敘述何者與作者觀點不一致。",
-        options: ["A. 作者支持保留原文脈絡", "B. 作者認為例子可協助理解", "C. 作者完全否定比較閱讀", "D. 作者提醒讀者注意語氣"],
-        folderID: "english",
-        tags: [
-          KnowledgeTag(name: "作者觀點", mastery: 0.57, related: ["反向題"]),
-          KnowledgeTag(name: "反向題", mastery: 0.33, related: ["作者觀點"])
-        ],
-        createdAt: .now.addingTimeInterval(-259200),
-        sourceImageName: nil,
-        conversations: []
-      )
-    ]
+    folders = snapshot.folders
+    problems = snapshot.problems
+    examNotes = snapshot.examNotes
   }
+
+  private func saveCloudSnapshot() {
+    let snapshot = CloudSnapshot(
+      folders: folders,
+      problems: problems,
+      examNotes: examNotes
+    )
+    guard let data = try? JSONEncoder().encode(snapshot) else { return }
+    cloudStore.set(data, forKey: CloudSnapshot.key)
+    cloudStore.synchronize()
+  }
+
+  private func ensureFolderExists(for id: String) {
+    guard id != StudyFolder.all.id, folders.contains(where: { $0.id == id }) == false else { return }
+    folders.append(inferredFolder(for: id))
+  }
+
+  private func inferredFolder(for id: String) -> StudyFolder {
+    switch id {
+    case "math":
+      StudyFolder(id: id, name: "數學", symbol: "function", tint: .orange)
+    case "chemistry":
+      StudyFolder(id: id, name: "Chemistry", symbol: "testtube.2", tint: .purple)
+    case "geography":
+      StudyFolder(id: id, name: "Geography", symbol: "globe.asia.australia", tint: .green)
+    case "english":
+      StudyFolder(id: id, name: "English", symbol: "book.closed", tint: .teal)
+    default:
+      StudyFolder(id: id, name: "Imported", symbol: "folder", tint: .cyan)
+    }
+  }
+}
+
+private struct CloudSnapshot: Codable {
+  static var key: String { "studyCloudSnapshot.v1" }
+
+  var folders: [StudyFolder]
+  var problems: [StudyProblem]
+  var examNotes: [ExamNote]
 }

@@ -9,6 +9,7 @@ struct FolderEditorView: View {
   @Bindable var store: StudyStore
   var request: FolderEditorRequest
 
+  @Environment(\.colorScheme) private var colorScheme
   @Environment(\.dismiss) private var dismiss
   @FocusState private var isNameFocused: Bool
   @State private var name: String
@@ -55,8 +56,8 @@ struct FolderEditorView: View {
 
         ToolbarItem(placement: .principal) {
           Text(request.folder == nil ? "新增科目" : "編輯科目")
-            .font(.headline.weight(.black))
-            .foregroundStyle(.white)
+            .font(.headline.weight(.heavy))
+            .foregroundStyle(StudyPalette.primaryText(colorScheme))
         }
 
         ToolbarItem(placement: .confirmationAction) {
@@ -66,7 +67,6 @@ struct FolderEditorView: View {
           .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
       }
-      .toolbarColorScheme(.dark, for: .navigationBar)
     }
     .onAppear {
       isNameFocused = request.folder == nil
@@ -77,8 +77,8 @@ struct FolderEditorView: View {
 
   private var editorHeader: some View {
     Text("Make folders feel like subjects, not storage.")
-      .font(.subheadline.weight(.bold))
-      .foregroundStyle(.white.opacity(0.58))
+      .font(.system(.subheadline, design: .rounded).weight(.bold))
+      .foregroundStyle(StudyPalette.secondaryText(colorScheme))
       .frame(maxWidth: .infinity, alignment: .center)
       .accessibilityHidden(true)
   }
@@ -103,25 +103,25 @@ struct FolderEditorView: View {
   private var nameField: some View {
     VStack(alignment: .leading, spacing: 10) {
       Text("名稱")
-        .font(.headline.weight(.black))
-        .foregroundStyle(.white)
+        .font(.system(.headline, design: .rounded).weight(.heavy))
+        .foregroundStyle(StudyPalette.primaryText(colorScheme))
 
       TextField("科目名稱", text: $name)
         .focused($isNameFocused)
         .textInputAutocapitalization(.words)
-        .font(.title3.weight(.bold))
-        .foregroundStyle(.white)
+        .font(.system(.title3, design: .rounded).weight(.bold))
+        .foregroundStyle(StudyPalette.primaryText(colorScheme))
         .padding(18)
-        .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.14)))
+        .premiumGlass(cornerRadius: 20, tint: StudyPalette.glassTint(colorScheme), interactive: true)
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(StudyPalette.hairline(colorScheme)))
     }
   }
 
   private var colorPicker: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("顏色")
-        .font(.headline.weight(.black))
-        .foregroundStyle(.white)
+        .font(.system(.headline, design: .rounded).weight(.heavy))
+        .foregroundStyle(StudyPalette.primaryText(colorScheme))
 
       LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 18) {
         ForEach(FolderTint.allCases) { tint in
@@ -135,10 +135,10 @@ struct FolderEditorView: View {
                 if selectedTint == tint {
                   Image(systemName: "checkmark")
                     .font(.title2.weight(.black))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(StudyPalette.buttonText(colorScheme))
                 }
               }
-              .overlay(Circle().stroke(.white.opacity(selectedTint == tint ? 0.72 : 0), lineWidth: 3))
+              .overlay(Circle().stroke(StudyPalette.primaryText(colorScheme).opacity(selectedTint == tint ? 0.72 : 0), lineWidth: 3))
           }
           .buttonStyle(.plain)
           .accessibilityLabel("\(tint.rawValue) color")
@@ -150,8 +150,8 @@ struct FolderEditorView: View {
   private var symbolPicker: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("圖示")
-        .font(.headline.weight(.black))
-        .foregroundStyle(.white)
+        .font(.system(.headline, design: .rounded).weight(.heavy))
+        .foregroundStyle(StudyPalette.primaryText(colorScheme))
 
       LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 14) {
         ForEach(symbols, id: \.self) { symbol in
@@ -160,11 +160,11 @@ struct FolderEditorView: View {
           } label: {
             Image(systemName: symbol)
               .font(.system(size: 25, weight: .black))
-              .foregroundStyle(selectedSymbol == symbol ? .white : .cyan)
+              .foregroundStyle(selectedSymbol == symbol ? StudyPalette.buttonText(colorScheme) : StudyPalette.accent(colorScheme))
               .frame(maxWidth: .infinity)
               .frame(height: 68)
-              .background(selectedSymbol == symbol ? selectedTint.color.opacity(0.88) : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
-              .overlay(RoundedRectangle(cornerRadius: 20).stroke(.cyan.opacity(0.2)))
+              .background(selectedSymbol == symbol ? selectedTint.color.opacity(0.88) : StudyPalette.surface(colorScheme), in: RoundedRectangle(cornerRadius: 20))
+              .overlay(RoundedRectangle(cornerRadius: 20).stroke(StudyPalette.hairline(colorScheme)))
           }
           .buttonStyle(.plain)
           .accessibilityLabel(symbol)

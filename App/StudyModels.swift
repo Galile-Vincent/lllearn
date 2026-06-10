@@ -11,14 +11,6 @@ struct StudyFolder: Identifiable, Hashable, Codable {
     StudyFolder(id: "all", name: "All Problems", symbol: "tray.full", tint: .cyan)
   }
 
-  static var defaults: [StudyFolder] {
-    [
-      StudyFolder(id: "english", name: "English", symbol: "book.closed", tint: .teal),
-      StudyFolder(id: "math", name: "數學", symbol: "function", tint: .orange),
-      StudyFolder(id: "geography", name: "Geography", symbol: "globe.asia.australia", tint: .green),
-      StudyFolder(id: "chemistry", name: "Chemistry", symbol: "testtube.2", tint: .purple)
-    ]
-  }
 }
 
 enum FolderTint: String, CaseIterable, Identifiable, Codable {
@@ -51,14 +43,14 @@ enum FolderTint: String, CaseIterable, Identifiable, Codable {
   }
 }
 
-enum TutorMode: String, CaseIterable, Identifiable {
+enum TutorMode: String, CaseIterable, Identifiable, Codable {
   case guide = "Guide"
   case explain = "詳解"
 
   var id: String { rawValue }
 }
 
-struct StudyProblem: Identifiable, Hashable {
+struct StudyProblem: Identifiable, Hashable, Codable {
   var id = UUID()
   var title: String
   var problemText: String
@@ -82,26 +74,26 @@ struct StudyProblem: Identifiable, Hashable {
   }
 }
 
-struct KnowledgeTag: Identifiable, Hashable {
+struct KnowledgeTag: Identifiable, Hashable, Codable {
   var id = UUID()
   var name: String
   var mastery: Double
   var related: [String]
 }
 
-struct TutorMessage: Identifiable, Hashable {
+struct TutorMessage: Identifiable, Hashable, Codable {
   var id = UUID()
   var role: TutorRole
   var text: String
   var createdAt = Date()
 }
 
-enum TutorRole: String, Hashable {
+enum TutorRole: String, Hashable, Codable {
   case learner
   case tutor
 }
 
-struct ExamNote: Identifiable, Hashable {
+struct ExamNote: Identifiable, Hashable, Codable {
   var id = UUID()
   var folder: StudyFolder
   var title: String

@@ -3,8 +3,9 @@ import SwiftUI
 import UIKit
 
 struct ExamNotesView: View {
+  @Environment(\.colorScheme) private var colorScheme
   @Bindable var store: StudyStore
-  @State private var selectedFolderID = "english"
+  @State private var selectedFolderID = StudyFolder.all.id
   @State private var latestNote: ExamNote?
   @State private var exportDocument: ExportDocument?
 
@@ -19,16 +20,16 @@ struct ExamNotesView: View {
 
         VStack(alignment: .leading, spacing: 16) {
           Picker("Folder", selection: $selectedFolderID) {
-            ForEach(store.folders) { folder in
+            ForEach(store.visibleFolders) { folder in
               Label(folder.name, systemImage: folder.symbol)
                 .tag(folder.id)
             }
           }
           .pickerStyle(.menu)
-          .tint(.white)
+          .tint(StudyPalette.primaryText(colorScheme))
           .padding(14)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
+          .premiumGlass(cornerRadius: 20, tint: StudyPalette.glassTint(colorScheme), interactive: true)
 
           Button {
             withAnimation(.snappy) {
@@ -36,15 +37,15 @@ struct ExamNotesView: View {
             }
           } label: {
             Label("Generate Exam Note", systemImage: "sparkles")
-              .font(.headline.weight(.black))
-              .foregroundStyle(.white)
+              .font(.system(.headline, design: .rounded).weight(.heavy))
+              .foregroundStyle(StudyPalette.buttonText(colorScheme))
               .frame(maxWidth: .infinity)
               .padding(.vertical, 16)
-              .background(.cyan.gradient, in: RoundedRectangle(cornerRadius: 20))
+              .background(StudyPalette.accentGradient(colorScheme), in: RoundedRectangle(cornerRadius: 20))
           }
         }
         .padding(18)
-        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 28))
+        .premiumGlass(cornerRadius: 28, tint: StudyPalette.glassTint(colorScheme))
 
         if let latestNote {
           ExamNoteCard(note: latestNote) {
@@ -59,8 +60,8 @@ struct ExamNotesView: View {
         if !store.examNotes.isEmpty {
           VStack(alignment: .leading, spacing: 12) {
             Text("Generated Notes")
-              .font(.title3.weight(.black))
-              .foregroundStyle(.white)
+              .font(.system(.title3, design: .rounded).weight(.heavy))
+              .foregroundStyle(StudyPalette.primaryText(colorScheme))
 
             ForEach(store.examNotes) { note in
               Button {
@@ -70,22 +71,22 @@ struct ExamNotesView: View {
                   Image(systemName: note.folder.symbol)
                     .foregroundStyle(note.folder.tint.color)
                     .frame(width: 42, height: 42)
-                    .background(.white.opacity(0.08), in: Circle())
+                    .background(note.folder.tint.color.opacity(0.13), in: Circle())
 
                   VStack(alignment: .leading, spacing: 4) {
                     Text(note.title)
-                      .font(.headline.weight(.black))
-                      .foregroundStyle(.white)
+                      .font(.system(.headline, design: .rounded).weight(.heavy))
+                      .foregroundStyle(StudyPalette.primaryText(colorScheme))
 
                     Text(note.generatedAt, style: .date)
-                      .font(.caption.weight(.semibold))
-                      .foregroundStyle(.white.opacity(0.58))
+                      .font(.system(.caption, design: .rounded).weight(.semibold))
+                      .foregroundStyle(StudyPalette.secondaryText(colorScheme))
                   }
 
                   Spacer()
                 }
                 .padding(14)
-                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 20))
+                .premiumGlass(cornerRadius: 20, tint: StudyPalette.glassTint(colorScheme), interactive: true)
               }
               .buttonStyle(.plain)
             }
@@ -103,6 +104,7 @@ struct ExamNotesView: View {
 }
 
 struct ExamNoteCard: View {
+  @Environment(\.colorScheme) private var colorScheme
   var note: ExamNote
   var export: () -> Void
 
@@ -111,12 +113,12 @@ struct ExamNoteCard: View {
       HStack {
         VStack(alignment: .leading, spacing: 6) {
           Text(note.title)
-            .font(.title2.weight(.black))
-            .foregroundStyle(.white)
+            .font(.system(.title2, design: .rounded).weight(.heavy))
+            .foregroundStyle(StudyPalette.primaryText(colorScheme))
 
           Text("LaTeX-ready review note")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white.opacity(0.58))
+            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+            .foregroundStyle(StudyPalette.secondaryText(colorScheme))
         }
 
         Spacer()
@@ -125,36 +127,38 @@ struct ExamNoteCard: View {
           export()
         }
         .labelStyle(.iconOnly)
-        .font(.headline.weight(.black))
-        .foregroundStyle(.white)
+        .font(.system(.headline, design: .rounded).weight(.heavy))
+        .foregroundStyle(StudyPalette.primaryText(colorScheme))
         .frame(width: 48, height: 48)
-        .background(.white.opacity(0.1), in: Circle())
+        .premiumGlass(cornerRadius: 24, tint: StudyPalette.glassTint(colorScheme), interactive: true)
         .accessibilityLabel("Export PDF")
       }
 
       LatexBlock(text: note.markdown)
     }
     .padding(20)
-    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 28))
-    .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.12)))
+    .premiumGlass(cornerRadius: 28, tint: StudyPalette.glassTint(colorScheme))
+    .overlay(RoundedRectangle(cornerRadius: 28).stroke(StudyPalette.hairline(colorScheme)))
   }
 }
 
 struct EmptyNoteState: View {
+  @Environment(\.colorScheme) private var colorScheme
+
   var body: some View {
     VStack(spacing: 14) {
       Image(systemName: "doc.text.magnifyingglass")
         .font(.system(size: 42, weight: .bold))
-        .foregroundStyle(.cyan)
+        .foregroundStyle(StudyPalette.accent(colorScheme))
 
       Text("Choose a folder and generate a focused exam note.")
-        .font(.headline.weight(.bold))
-        .foregroundStyle(.white.opacity(0.78))
+        .font(.system(.headline, design: .rounded).weight(.bold))
+        .foregroundStyle(StudyPalette.secondaryText(colorScheme))
         .multilineTextAlignment(.center)
     }
     .frame(maxWidth: .infinity)
     .padding(28)
-    .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 28))
+    .premiumGlass(cornerRadius: 28, tint: StudyPalette.glassTint(colorScheme))
   }
 }
 
